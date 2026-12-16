@@ -1,0 +1,112 @@
+@startuml feature-design
+' =====================================================================
+' Forward Engineering - Desain fitur Patient Queue (dibuat SEBELUM coding)
+' Lihat gambar: tempel isi file ini di https://www.plantuml.com/plantuml/uml/
+' =====================================================================
+title Patient Queue - Class Diagram (Forward Engineering)
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+left to right direction
+
+package "api (GENERATED dari openapi.yaml)" #EEF5FF {
+  interface QueueApi <<generated>> {
+    + createQueueEntry(req : QueueEntryRequest) : ResponseEntity<QueueEntryResponse>
+    + listQueueEntries(status : QueueStatus, servicePoint : String) : ResponseEntity<List<QueueEntryResponse>>
+    + getQueueEntry(id : Long) : ResponseEntity<QueueEntryResponse>
+    + updateQueueEntryStatus(id : Long, req : StatusUpdateRequest) : ResponseEntity<QueueEntryResponse>
+    + callNextPatient(servicePoint : String) : ResponseEntity<QueueEntryResponse>
+  }
+  class QueueEntryRequest <<generated>> {
+    patientUuid : String
+    patientName : String
+    servicePoint : String
+    priority : QueuePriority
+  }
+  class QueueEntryResponse <<generated>>
+  class StatusUpdateRequest <<generated>>
+  class ErrorResponse <<generated>>
+}
+
+package "controller" {
+  class QueueController {
+    - queueService : QueueService
+    - mapper : QueueEntryMapper
+  }
+}
+
+package "mapper" {
+  class QueueEntryMapper {
+    + toResponse(e : QueueEntry) : QueueEntryResponse
+    + toDomain(p : QueuePriority) : PriorityLevel
+    + toDomain(s : QueueStatus) : QueueEntryStatus
+  }
+}
+
+package "service" {
+  class QueueService {
+    + registerPatient(uuid, name, servicePoint, priority) : QueueEntry
+    + findEntries(status, servicePoint) : List<QueueEntry>
+    + getById(id : Long) : QueueEntry
+    + callNextPatient(servicePoint : String) : QueueEntry
+    + updateStatus(id : Long, status : QueueEntryStatus) : QueueEntry
+  }
+}
+
+package "repository (DAO)" {
+  interface QueueEntryRepository {
+    + findByServicePointAndStatusOrderByCreatedAtAsc(sp, status) : List<QueueEntry>
+    + countByServicePoint(sp : String) : long
+  }
+  interface "JpaRepository<QueueEntry, Long>" as JpaRepository
+}
+
+package "domain" {
+  class QueueEntry <<Entity>> {
+    - id : Long
+    - queueNumber : Integer
+    - patientUuid : String
+    - patientName : String
+    - servicePoint : String
+    - priority : PriorityLevel
+    - status : QueueEntryStatus
+    - createdAt : LocalDateTime
+    - calledAt : LocalDateTime
+  }
+  enum PriorityLevel {
+    EMERGENCY(1)
+    ELDERLY(2)
+    NORMAL(3)
+  }
+  enum QueueEntryStatus {
+    WAITING
+    CALLED
+    DONE
+    CANCELLED
+    + canTransitionTo(target) : boolean
+  }
+}
+
+package "OpenMRS (sistem yang sudah ada)" #FFF5E6 {
+  class "Patient / Person" as OpenmrsPatient {
+    uuid : String
+  }
+}
+
+QueueController ..|> QueueApi : implements
+QueueController --> QueueService
+QueueController --> QueueEntryMapper
+QueueService --> QueueEntryRepository
+QueueEntryRepository --|> JpaRepository
+QueueEntryRepository ..> QueueEntry : mengelola
+QueueEntry --> PriorityLevel
+QueueEntry --> QueueEntryStatus
+QueueEntryMapper ..> QueueEntryResponse
+QueueEntry ..> OpenmrsPatient : patientUuid = person.uuid
+
+note bottom of QueueApi
+  Tidak ditulis manual. Di-generate oleh
+  openapi-generator-maven-plugin dari
+  docs/forward-engineering/openapi.yaml
+end note
+@enduml

@@ -1,0 +1,248 @@
+openapi: 3.0.3
+info:
+  title: Patient Queue API
+  version: 1.0.0
+  description: |
+    API antrian pasien (Patient Queue) sebagai ekstensi ekosistem OpenMRS.
+    Pasien diidentifikasi dengan `patientUuid`, yaitu UUID pasien yang sama
+    dengan kolom `person.uuid` / `patient` di database OpenMRS.
+
+    Kontrak ini ditulis LEBIH DULU (API-First). Interface Java `QueueApi`
+    dan class model di-generate otomatis dari file ini oleh
+    openapi-generator-maven-plugin saat `mvn compile`.
+servers:
+  - url: http://localhost:8080
+    description: Docker Compose lokal
+tags:
+  - name: Queue
+    description: Pendaftaran, pemanggilan, dan pembaruan status antrian pasien
+
+paths:
+  /api/v1/queue-entries:
+    post:
+      tags: [Queue]
+      operationId: createQueueEntry
+      summary: Daftarkan pasien ke antrian sebuah poli / layanan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueueEntryRequest'
+      responses:
+        '201':
+          description: Pasien berhasil masuk antrian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueEntryResponse'
+        '400':
+          description: Data request tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [Queue]
+      operationId: listQueueEntries
+      summary: Lihat daftar antrian (bisa difilter status dan poli)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/QueueStatus'
+        - name: servicePoint
+          in: query
+          required: false
+          schema:
+            type: string
+            example: POLI_UMUM
+      responses:
+        '200':
+          description: Daftar antrian
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueEntryResponse'
+
+  /api/v1/queue-entries/{id}:
+    get:
+      tags: [Queue]
+      operationId: getQueueEntry
+      summary: Lihat detail satu antrian
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Detail antrian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueEntryResponse'
+        '404':
+          description: Antrian tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/queue-entries/{id}/status:
+    patch:
+      tags: [Queue]
+      operationId: updateQueueEntryStatus
+      summary: Ubah status antrian (mis. CALLED -> DONE)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdateRequest'
+      responses:
+        '200':
+          description: Status berhasil diubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueEntryResponse'
+        '404':
+          description: Antrian tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Perubahan status tidak diizinkan (mis. DONE -> WAITING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/service-points/{servicePoint}/call-next:
+    post:
+      tags: [Queue]
+      operationId: callNextPatient
+      summary: Panggil pasien berikutnya di sebuah poli (berdasarkan prioritas lalu urutan datang)
+      parameters:
+        - name: servicePoint
+          in: path
+          required: true
+          schema:
+            type: string
+            example: POLI_UMUM
+      responses:
+        '200':
+          description: Pasien yang dipanggil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueEntryResponse'
+        '404':
+          description: Tidak ada pasien yang menunggu di poli ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    QueueStatus:
+      type: string
+      description: Status antrian
+      enum: [WAITING, CALLED, DONE, CANCELLED]
+
+    QueuePriority:
+      type: string
+      description: Prioritas pasien. EMERGENCY dipanggil paling dulu, lalu ELDERLY, lalu NORMAL.
+      enum: [EMERGENCY, ELDERLY, NORMAL]
+
+    QueueEntryRequest:
+      type: object
+      required: [patientUuid, patientName, servicePoint]
+      properties:
+        patientUuid:
+          type: string
+          minLength: 1
+          maxLength: 38
+          description: UUID pasien di OpenMRS
+          example: 5946f880-b197-400b-9caa-a3c661d23041
+        patientName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Budi Santoso
+        servicePoint:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Kode poli / layanan
+          example: POLI_UMUM
+        priority:
+          $ref: '#/components/schemas/QueuePriority'
+
+    StatusUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/QueueStatus'
+
+    QueueEntryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        queueNumber:
+          type: integer
+          format: int32
+          description: Nomor antrian di poli tersebut
+          example: 7
+        patientUuid:
+          type: string
+          example: 5946f880-b197-400b-9caa-a3c661d23041
+        patientName:
+          type: string
+          example: Budi Santoso
+        servicePoint:
+          type: string
+          example: POLI_UMUM
+        priority:
+          $ref: '#/components/schemas/QueuePriority'
+        status:
+          $ref: '#/components/schemas/QueueStatus'
+        createdAt:
+          type: string
+          format: date-time
+        calledAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: QUEUE_ENTRY_NOT_FOUND
+        message:
+          type: string
+          example: Antrian dengan id 99 tidak ditemukan
+        timestamp:
+          type: string
+          format: date-time
