@@ -1,0 +1,53 @@
+# Menjalankan aplikasi + database dengan satu perintah:
+#   docker compose up -d
+# Cek status:
+#   docker compose ps
+#
+# Nilai ${...} diambil dari file .env (salin dari .env.example).
+# Jika .env tidak ada, dipakai nilai default setelah ":-" (khusus development).
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: patient-queue-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-patient_queue}
+      MYSQL_USER: ${DB_USER:-queue_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-dev_password_ganti}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-dev_root_ganti}
+      TZ: Asia/Jakarta
+    ports:
+      # 3307 di laptop -> 3306 di container (supaya tidak bentrok dengan MySQL/XAMPP lokal)
+      - "3307:3306"
+    volumes:
+      # Volume: data MySQL tetap ada walau container dihapus/di-restart
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-dev_root_ganti}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  app:
+    build: .
+    image: patient-queue:latest
+    container_name: patient-queue-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy   # tunggu MySQL benar-benar siap
+    environment:
+      # Service discovery: app memanggil database lewat NAMA SERVICE "db", bukan IP
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-patient_queue}
+      DB_USER: ${DB_USER:-queue_user}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_password_ganti}
+      TZ: Asia/Jakarta
+    ports:
+      - "8080:8080"
+
+volumes:
+  db_data:
