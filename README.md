@@ -1,6 +1,6 @@
 # Patient Queue: Ekstensi Antrian Pasien untuk OpenMRS
 
-[![CI](https://github.com/dewisitaagustin/patient-wueue-openmrs/actions/workflows/ci.yml/badge.svg)](https://github.com/dewisitaagustin/patient-wueue-openmrs/actions/workflows/ci.yml)
+[![CI](https://github.com/dewisitaagustin/patient-queue-openmrs/actions/workflows/ci.yml/badge.svg)](https://github.com/dewisitaagustin/patient-queue-openmrs/actions/workflows/ci.yml)
 
 > Final Project Rekayasa Perangkat Lunak, Jurusan Teknik Elektro, Fakultas Teknik, Universitas Jenderal Soedirman.
 > Studi kasus: OpenMRS Core & Custom Module Extension.
@@ -56,8 +56,8 @@ Client (curl / Postman / Swagger UI)
 
 1. Clone repository:
    ```bash
-   git clone https://github.com/dewisitaagustin/patient-wueue-openmrs.git
-   cd NAMA-REPO
+   git clone https://github.com/dewisitaagustin/patient-queue-openmrs.git
+   cd patient-queue-openmrs
    ```
 2. (Opsional) Buat file `.env` dari contoh, lalu ganti password-nya:
    ```bash
@@ -124,7 +124,7 @@ docker run --rm -v "${PWD}:/app" -w /app maven:3.9-eclipse-temurin-17 mvn -B tes
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 1. **build-and-test**: berjalan di setiap push dan PR ke `main`. Isinya `mvn test`, lalu `docker build`.
-2. **publish-image**: berjalan setelah merge ke `main`. Image di-push ke `ghcr.io/dewisitaagustin/patient-wueue-openmrs` memakai `GITHUB_TOKEN`.
+2. **publish-image**: berjalan setelah merge ke `main`. Image di-push ke `ghcr.io/dewisitaagustin/patient-queue-openmrs` memakai `GITHUB_TOKEN`.
 
 ## Keamanan
 
