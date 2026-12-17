@@ -1,0 +1,37 @@
+@startuml after
+' =====================================================================
+' SESUDAH refactoring: QueueService.callNextPatient()
+' Teknik: Replace Nested Conditional + Remove Duplication
+'         (Comparator berdasarkan PriorityLevel.rank) + Extract Method (markAsCalled)
+' Cyclomatic complexity (perkiraan): 2
+' =====================================================================
+title SESUDAH Refactoring - callNextPatient()\nCyclomatic Complexity ~2 | Kedalaman nesting 1 | 0 loop duplikat
+skinparam shadowing false
+skinparam ActivityBackgroundColor #EAFAF1
+skinparam ActivityBorderColor #1E8449
+
+start
+:waiting = repository.findBy...(servicePoint, WAITING)
+  (sudah urut dari yang datang paling dulu);
+:next = waiting.stream().min(CALL_ORDER)
+  CALL_ORDER = urut PriorityLevel.rank
+  (EMERGENCY=1, ELDERLY=2, NORMAL=3);
+if (next kosong?) then (ya)
+  #pink:throw EmptyQueueException;
+  stop
+endif
+:markAsCalled(next)
+  (status = CALLED, calledAt = now);
+:return repository.save(next);
+stop
+
+note right
+  Hasil:
+  * menggunakan rank yang sudah ada di enum PriorityLevel
+  * prioritas baru cukup tambah 1 nilai enum
+  * logika "tandai dipanggil" dipakai ulang
+    oleh updateStatus() lewat markAsCalled()
+  * unit test lama dipertahankan tanpa perubahan
+* hasil pengujian diverifikasi melalui CI
+end note
+@enduml
