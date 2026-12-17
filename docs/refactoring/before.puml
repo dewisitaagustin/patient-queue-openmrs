@@ -1,0 +1,66 @@
+@startuml before
+' =====================================================================
+' SEBELUM refactoring: QueueService.callNextPatient()
+' Code smell: Long Method + Deeply Nested Conditionals + Duplicated Code
+' Cyclomatic complexity (perkiraan): 15
+' =====================================================================
+title SEBELUM Refactoring - callNextPatient()\nCyclomatic Complexity ~15 | Kedalaman nesting 6 | 3 loop duplikat
+skinparam shadowing false
+skinparam ActivityBackgroundColor #FFECEC
+skinparam ActivityBorderColor #C0392B
+
+start
+:waiting = repository.findBy...(servicePoint, WAITING);
+:selected = null;
+if (waiting != null?) then (ya)
+  if (waiting.size() > 0?) then (ya)
+    partition "Loop 1: cari EMERGENCY" {
+      while (untuk setiap e di waiting) is (lanjut)
+        if (e.priority == EMERGENCY?) then (ya)
+          if (selected == null?) then (ya)
+            :selected = e;
+          endif
+        endif
+      endwhile
+    }
+    if (selected == null?) then (ya)
+      partition "Loop 2: cari ELDERLY (duplikat)" {
+        while (untuk setiap e di waiting) is (lanjut)
+          if (e.priority == ELDERLY?) then (ya)
+            if (selected == null?) then (ya)
+              :selected = e;
+            endif
+          endif
+        endwhile
+      }
+    endif
+    if (selected == null?) then (ya)
+      partition "Loop 3: cari NORMAL (duplikat)" {
+        while (untuk setiap e di waiting) is (lanjut)
+          if (e.priority == NORMAL?) then (ya)
+            if (selected == null?) then (ya)
+              :selected = e;
+            endif
+          endif
+        endwhile
+      }
+    endif
+  endif
+endif
+if (selected == null?) then (ya)
+  #pink:throw EmptyQueueException;
+  stop
+endif
+:selected.status = CALLED;
+:selected.calledAt = now();
+:return repository.save(selected);
+stop
+
+note right
+  Masalah:
+  * 3 loop hampir identik (copy-paste)
+  * if bersarang sampai 6 level
+  * cek null & size() yang tidak perlu
+  * menambah prioritas baru = tambah loop baru
+end note
+@enduml
