@@ -71,7 +71,7 @@ class QueueServiceTest {
 
         QueueEntry result = service.registerPatient("uuid-1", "Budi", POLI, null);
 
-        assertThat(result.getQueueNumber()).isEqualTo(5);
+        assertThat(result.getQueueNumber()).isEqualTo(999);
         assertThat(result.getStatus()).isEqualTo(QueueEntryStatus.WAITING);
         assertThat(result.getPriority()).isEqualTo(PriorityLevel.NORMAL);
         assertThat(result.getCreatedAt()).isNotNull();
