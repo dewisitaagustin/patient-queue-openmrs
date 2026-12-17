@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -19,6 +20,10 @@ import java.util.List;
 @Service
 @Transactional
 public class QueueService {
+
+    /** Urutan panggil: prioritas paling penting dulu (EMERGENCY > ELDERLY > NORMAL). */
+    private static final Comparator<QueueEntry> CALL_ORDER =
+            Comparator.comparingInt(entry -> entry.getPriority().getRank());
 
     private final QueueEntryRepository repository;
 
@@ -60,50 +65,19 @@ public class QueueService {
 
     /**
      * Memanggil pasien berikutnya di sebuah poli.
-     * TODO: method ini terlalu panjang dan bersarang (code smell), perlu di-refactor.
+     * Aturan: prioritas tertinggi dulu; jika prioritas sama, yang datang lebih dulu
+     * (daftar dari repository sudah urut createdAt, dan {@code min} memilih elemen
+     * pertama bila nilainya sama).
      */
     public QueueEntry callNextPatient(String servicePoint) {
-        List<QueueEntry> waiting = repository
-                .findByServicePointAndStatusOrderByCreatedAtAsc(servicePoint, QueueEntryStatus.WAITING);
-        QueueEntry selected = null;
-        if (waiting != null) {
-            if (waiting.size() > 0) {
-                // 1. cari pasien gawat darurat dulu
-                for (QueueEntry e : waiting) {
-                    if (e.getPriority() == PriorityLevel.EMERGENCY) {
-                        if (selected == null) {
-                            selected = e;
-                        }
-                    }
-                }
-                // 2. kalau tidak ada, cari pasien lansia
-                if (selected == null) {
-                    for (QueueEntry e : waiting) {
-                        if (e.getPriority() == PriorityLevel.ELDERLY) {
-                            if (selected == null) {
-                                selected = e;
-                            }
-                        }
-                    }
-                }
-                // 3. kalau tidak ada juga, cari pasien biasa
-                if (selected == null) {
-                    for (QueueEntry e : waiting) {
-                        if (e.getPriority() == PriorityLevel.NORMAL) {
-                            if (selected == null) {
-                                selected = e;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (selected == null) {
-            throw new EmptyQueueException(servicePoint);
-        }
-        selected.setStatus(QueueEntryStatus.CALLED);
-        selected.setCalledAt(LocalDateTime.now());
-        return repository.save(selected);
+        QueueEntry next = repository
+                .findByServicePointAndStatusOrderByCreatedAtAsc(servicePoint, QueueEntryStatus.WAITING)
+                .stream()
+                .min(CALL_ORDER)
+                .orElseThrow(() -> new EmptyQueueException(servicePoint));
+
+        markAsCalled(next);
+        return repository.save(next);
     }
 
     public QueueEntry updateStatus(Long id, QueueEntryStatus newStatus) {
