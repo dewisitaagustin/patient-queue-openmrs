@@ -1,0 +1,111 @@
+@startuml service-diagram
+' =====================================================================
+' Reverse Engineering - openmrs-core: PatientService
+' Sumber: openmrs-core (branch master)
+'   api/src/main/java/org/openmrs/api/PatientService.java
+'   api/src/main/java/org/openmrs/api/impl/PatientServiceImpl.java
+'   api/src/main/java/org/openmrs/api/db/PatientDAO.java
+'   api/src/main/java/org/openmrs/api/db/hibernate/HibernatePatientDAO.java
+' Diagram sudah DIPANGKAS: hanya method penting yang ditampilkan.
+' =====================================================================
+title OpenMRS PatientService - Interface / Impl / DAO (Reverse Engineering)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "org.openmrs.api" {
+  interface OpenmrsService {
+    + onStartup() : void
+    + onShutdown() : void
+  }
+  interface PatientService {
+    + savePatient(patient : Patient) : Patient
+    + getPatient(patientId : Integer) : Patient
+    + getPatientByUuid(uuid : String) : Patient
+    + getAllPatients() : List<Patient>
+    + getPatients(query : String) : List<Patient>
+    + voidPatient(patient : Patient, reason : String) : Patient
+    + unvoidPatient(patient : Patient) : Patient
+    + purgePatient(patient : Patient) : void
+    + getPatientIdentifiers(...) : List<PatientIdentifier>
+    + getPatientIdentifierType(id : Integer) : PatientIdentifierType
+    + mergePatients(preferred : Patient, notPreferred : Patient) : void
+    + isIdentifierInUseByAnotherPatient(pi : PatientIdentifier) : boolean
+  }
+}
+
+package "org.openmrs.api.impl" {
+  abstract class BaseOpenmrsService
+  class PatientServiceImpl {
+    - dao : PatientDAO
+    + setPatientDAO(dao : PatientDAO) : void
+  }
+}
+
+package "org.openmrs.api.db" {
+  interface PatientDAO {
+    + savePatient(patient : Patient) : Patient
+    + getPatient(patientId : Integer) : Patient
+    + getPatientByUuid(uuid : String) : Patient
+    + getAllPatients(includeVoided : boolean) : List<Patient>
+    + getPatients(query : String, start : Integer, length : Integer) : List<Patient>
+    + deletePatient(patient : Patient) : void
+    + getPatientIdentifiers(...) : List<PatientIdentifier>
+  }
+}
+
+package "org.openmrs.api.db.hibernate" {
+  class HibernatePatientDAO {
+    - sessionFactory : SessionFactory
+  }
+}
+
+package "org.openmrs (domain)" {
+  class Person {
+    personId : Integer
+    gender : String
+    birthdate : Date
+    dead : Boolean
+    uuid : String
+  }
+  class Patient {
+    patientId : Integer
+  }
+  class PatientIdentifier {
+    identifier : String
+    preferred : Boolean
+  }
+  class PatientIdentifierType {
+    name : String
+    format : String
+  }
+  class PersonName {
+    givenName : String
+    familyName : String
+  }
+}
+
+OpenmrsService <|-- PatientService
+BaseOpenmrsService ..|> OpenmrsService
+PatientServiceImpl --|> BaseOpenmrsService
+PatientServiceImpl ..|> PatientService
+PatientServiceImpl --> PatientDAO : memakai
+HibernatePatientDAO ..|> PatientDAO
+
+Person <|-- Patient : inheritance\n(patient_id = person_id)
+Person "1" *-- "0..*" PersonName
+Patient "1" *-- "0..*" PatientIdentifier
+PatientIdentifier "*" --> "1" PatientIdentifierType
+
+PatientService ..> Patient
+PatientDAO ..> Patient
+
+note right of PatientServiceImpl
+  Lapisan SERVICE: berisi aturan bisnis
+  (validasi, void/unvoid, merge pasien).
+  DAO di-inject oleh Spring lewat setPatientDAO().
+end note
+note right of HibernatePatientDAO
+  Lapisan DAO: satu-satunya yang
+  berbicara ke database lewat Hibernate.
+end note
+@enduml
